@@ -1,0 +1,1470 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>動画編集ツール</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #111;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        .header {
+            background: #1a1a1a;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #333;
+        }
+
+        .header h1 {
+            font-size: 20px;
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .btn, .btn-lang {
+            padding: 6px 12px;
+            background: #333;
+            border: none;
+            border-radius: 4px;
+            color: #fff;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .btn:hover, .btn-lang:hover {
+            background: #444;
+        }
+
+        .btn.active {
+            background: #f97316;
+        }
+
+        .btn-lang.active {
+            background: #3b82f6;
+        }
+
+        .divider {
+            width: 1px;
+            height: 24px;
+            background: #444;
+            margin: 0 4px;
+        }
+
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .toolbar {
+            width: 56px;
+            background: #1a1a1a;
+            border-right: 1px solid #333;
+            padding: 12px 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .tool-btn {
+            width: 40px;
+            height: 40px;
+            background: #333;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 20px;
+        }
+
+        .tool-btn:hover {
+            background: #444;
+        }
+
+        .editor-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .preview-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: #0a0a0a;
+            padding: 20px;
+            position: relative;
+        }
+
+        #previewCanvas {
+            border: 2px solid #333;
+            background: #000;
+            cursor: crosshair;
+        }
+
+        .text-frame-preview {
+            position: absolute;
+            border: 2px dashed #22c55e;
+            cursor: move;
+            padding: 8px;
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            font-size: 24px;
+            user-select: none;
+        }
+
+        .text-frame-preview.selected {
+            border-color: #facc15;
+            box-shadow: 0 0 10px rgba(250, 204, 21, 0.5);
+        }
+
+        .text-frame-preview .resize-handle {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #facc15;
+            bottom: -5px;
+            right: -5px;
+            cursor: se-resize;
+        }
+
+        .status-message {
+            margin-top: 12px;
+            padding: 8px 16px;
+            background: #f97316;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        .controls {
+            margin-top: 16px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            width: 100%;
+            max-width: 640px;
+        }
+
+        .control-btn {
+            width: 40px;
+            height: 40px;
+            background: #3b82f6;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 20px;
+        }
+
+        #timeSlider {
+            flex: 1;
+        }
+
+        #timeDisplay {
+            font-size: 12px;
+            min-width: 100px;
+            text-align: right;
+        }
+
+        .timeline-container {
+            height: 256px;
+            background: #1a1a1a;
+            border-top: 2px solid #333;
+            display: flex;
+            overflow: hidden;
+        }
+
+        .timeline-header {
+            width: 128px;
+            background: #151515;
+            border-right: 1px solid #333;
+            flex-shrink: 0;
+        }
+
+        .track-labels {
+            height: 100%;
+            overflow-y: auto;
+        }
+
+        .track-label-header {
+            height: 32px;
+            display: flex;
+            align-items: center;
+            padding: 0 12px;
+            font-size: 11px;
+            font-weight: bold;
+            background: #1a1a1a;
+            border-bottom: 1px solid #333;
+        }
+
+        .track-label {
+            border-bottom: 1px solid #333;
+        }
+
+        .track-toggle {
+            width: 100%;
+            padding: 8px 12px;
+            background: none;
+            border: none;
+            color: #fff;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 13px;
+        }
+
+        .track-toggle:hover {
+            background: #222;
+        }
+
+        .track-items {
+            display: none;
+        }
+
+        .track-items.expanded {
+            display: block;
+        }
+
+        .track-item {
+            padding: 6px 12px;
+            font-size: 11px;
+            border-top: 1px solid #252525;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .timeline-content {
+            flex: 1;
+            position: relative;
+            overflow-x: auto;
+            overflow-y: hidden;
+        }
+
+        .timeline-scale {
+            height: 32px;
+            background: #1a1a1a;
+            border-bottom: 1px solid #333;
+            display: flex;
+            position: relative;
+            background-image: repeating-linear-gradient(
+                to right,
+                transparent,
+                transparent 79px,
+                #3a3a3a 79px,
+                #3a3a3a 80px
+            );
+        }
+
+        .time-marker {
+            width: 80px;
+            padding: 8px;
+            font-size: 11px;
+            color: #888;
+            flex-shrink: 0;
+            position: relative;
+            background-image: repeating-linear-gradient(
+                to right,
+                #22c55e 0px,
+                #22c55e 1px,
+                transparent 1px,
+                transparent calc(80px / 30)
+            );
+        }
+        
+        .time-marker::after {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: 0;
+            bottom: 0;
+            width: 1px;
+            background: #3a3a3a;
+        }
+
+        .timeline-tracks {
+            position: relative;
+            min-width: 2400px;
+            background-image: repeating-linear-gradient(
+                to right,
+                transparent,
+                transparent 79px,
+                #2a2a2a 79px,
+                #2a2a2a 80px
+            );
+        }
+
+        .track-row {
+            height: 80px;
+            position: relative;
+            border-bottom: 1px solid #333;
+            background-image: 
+                repeating-linear-gradient(
+                    to right,
+                    transparent,
+                    transparent calc(80px / 30 - 1px),
+                    #222 calc(80px / 30 - 1px),
+                    #222 calc(80px / 30)
+                ),
+                repeating-linear-gradient(
+                    to right,
+                    transparent,
+                    transparent 79px,
+                    #2a2a2a 79px,
+                    #2a2a2a 80px
+                );
+        }
+
+        .timeline-clip {
+            position: absolute;
+            height: 48px;
+            top: 16px;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 11px;
+            overflow: hidden;
+            white-space: nowrap;
+            cursor: move;
+            border: 2px solid;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            user-select: none;
+        }
+
+        .timeline-clip.razor-mode {
+            cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"><path fill="red" d="M9.64,7.64L13.41,11.41L15.22,9.6L11.45,5.83L9.64,7.64M21.46,5.88L18.12,2.54C17.73,2.15 17.1,2.15 16.71,2.54L15.29,3.96L19.06,7.73L20.48,6.31C20.87,5.92 20.87,5.27 21.46,5.88M7.83,9.45L5.83,11.45L10.59,16.21L12.59,14.21L7.83,9.45M2.1,13.27L0.69,14.68C0.3,15.07 0.3,15.7 0.69,16.09L4.03,19.43C4.42,19.82 5.05,19.82 5.44,19.43L6.86,18.01L2.1,13.27Z"/></svg>') 12 12, crosshair;
+        }
+
+        .timeline-clip.selected {
+            box-shadow: 0 0 0 2px #facc15;
+        }
+
+        .timeline-clip.video {
+            background: #9333ea;
+            border-color: #a855f7;
+        }
+
+        .timeline-clip.text {
+            background: #16a34a;
+            border-color: #22c55e;
+        }
+
+        .timeline-clip.audio {
+            background: #2563eb;
+            border-color: #3b82f6;
+        }
+
+        .clip-resize-handle {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 8px;
+            cursor: ew-resize;
+            z-index: 10;
+        }
+
+        .clip-resize-handle.left {
+            left: 0;
+            cursor: w-resize;
+        }
+
+        .clip-resize-handle.right {
+            right: 0;
+            cursor: e-resize;
+        }
+
+        .clip-resize-handle:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .playhead {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #ef4444;
+            z-index: 30;
+            cursor: ew-resize;
+            transition: box-shadow 0.1s ease;
+        }
+
+        .playhead::before {
+            content: '';
+            position: absolute;
+            top: -4px;
+            left: -5px;
+            width: 12px;
+            height: 12px;
+            background: #ef4444;
+            border-radius: 50%;
+        }
+
+        .playhead.snapping {
+            box-shadow: 0 0 10px 2px #3b82f6;
+        }
+
+        .frame-snap-indicator {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background: #3b82f6;
+            z-index: 29;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.1s ease;
+        }
+
+        .frame-snap-indicator.visible {
+            opacity: 0.6;
+        }
+
+        .properties-panel {
+            width: 300px;
+            background: #1a1a1a;
+            border-left: 1px solid #333;
+            padding: 16px;
+            overflow-y: auto;
+        }
+
+        .properties-panel h3 {
+            font-size: 16px;
+            margin-bottom: 16px;
+        }
+
+        .empty-message {
+            text-align: center;
+            color: #666;
+            padding: 40px 0;
+            font-size: 13px;
+        }
+
+        .property-group {
+            margin-bottom: 12px;
+        }
+
+        .property-group label {
+            display: block;
+            font-size: 11px;
+            font-weight: 600;
+            margin-bottom: 4px;
+            color: #aaa;
+        }
+
+        .property-group input[type="text"],
+        .property-group input[type="number"],
+        .property-group select {
+            width: 100%;
+            padding: 6px 8px;
+            background: #252525;
+            border: 1px solid #333;
+            border-radius: 4px;
+            color: #fff;
+            font-size: 13px;
+        }
+
+        .property-info {
+            padding: 12px;
+            background: #252525;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-bottom: 12px;
+            color: #aaa;
+        }
+
+        .btn-delete {
+            width: 100%;
+            padding: 8px;
+            background: #dc2626;
+            border: none;
+            border-radius: 4px;
+            color: #fff;
+            cursor: pointer;
+            font-size: 13px;
+            margin-top: 8px;
+        }
+
+        .btn-delete:hover {
+            background: #b91c1c;
+        }
+
+        .color-picker-group {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .color-picker-group input[type="color"] {
+            width: 50px;
+            height: 32px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .translating-indicator {
+            display: inline-block;
+            margin-left: 8px;
+            color: #3b82f6;
+            font-size: 11px;
+        }
+
+        .translation-preview {
+            padding: 8px;
+            background: #252525;
+            border-radius: 4px;
+            font-size: 11px;
+            margin-top: 4px;
+        }
+
+        .translation-preview > div {
+            margin-bottom: 6px;
+            padding: 4px;
+            border-radius: 2px;
+        }
+
+        .translation-preview > div:last-child {
+            margin-bottom: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>🎬 動画編集ツール</h1>
+            <div class="header-controls">
+                <button id="razorBtn" class="btn">✂️ レーザー</button>
+                <div class="divider"></div>
+                <button class="btn-lang active" data-lang="ja">日本語</button>
+                <button class="btn-lang" data-lang="en">EN</button>
+                <button class="btn-lang" data-lang="zh">中文</button>
+                <button class="btn-lang" data-lang="ko">한국어</button>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <aside class="toolbar">
+                <button id="addMediaBtn" class="tool-btn" title="メディア追加">➕</button>
+                <button id="addTextBtn" class="tool-btn" title="テキスト追加">📝</button>
+                <button id="addAudioBtn" class="tool-btn" title="オーディオ追加">🎵</button>
+                <input type="file" id="mediaInput" accept="image/*,video/*" multiple style="display:none">
+                <input type="file" id="audioInput" accept="audio/*" multiple style="display:none">
+            </aside>
+
+            <div class="editor-area">
+                <div class="preview-area" id="previewArea">
+                    <canvas id="previewCanvas" width="640" height="360"></canvas>
+                    <div id="textFramesContainer" style="position: absolute; top: 20px; left: 50%; transform: translateX(-320px); width: 640px; height: 360px; pointer-events: none;">
+                    </div>
+                    <div id="razorStatus" class="status-message" style="display:none">
+                        レーザーモード - クリップをクリックして分割
+                    </div>
+                    <div class="controls">
+                        <button id="playBtn" class="control-btn">▶️</button>
+                        <input type="range" id="timeSlider" min="0" max="30" step="0.1" value="0">
+                        <span id="timeDisplay">0.0s / 30.0s</span>
+                    </div>
+                </div>
+
+                <div class="timeline-container">
+                    <div class="timeline-header">
+                        <div class="track-labels">
+                            <div class="track-label-header">トラック</div>
+                            <div class="track-label">
+                                <button class="track-toggle">
+                                    <span>🎬 ビデオ</span>
+                                    <span class="chevron">▼</span>
+                                </button>
+                                <div id="videoTracks" class="track-items expanded"></div>
+                            </div>
+                            <div class="track-label">
+                                <button class="track-toggle">
+                                    <span>📝 テキスト</span>
+                                    <span class="chevron">▼</span>
+                                </button>
+                                <div id="textTracks" class="track-items expanded"></div>
+                            </div>
+                            <div class="track-label">
+                                <button class="track-toggle">
+                                    <span>🎵 オーディオ</span>
+                                    <span class="chevron">▼</span>
+                                </button>
+                                <div id="audioTracks" class="track-items expanded"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="timeline-content" id="timelineContent">
+                        <div class="timeline-scale" id="timelineScale"></div>
+                        <div class="timeline-tracks">
+                            <div class="track-row" data-type="video" id="videoTrackRow"></div>
+                            <div class="track-row" data-type="text" id="textTrackRow"></div>
+                            <div class="track-row" data-type="audio" id="audioTrackRow"></div>
+                        </div>
+                        <div class="frame-snap-indicator" id="frameSnapIndicator"></div>
+                        <div class="playhead" id="playhead"></div>
+                    </div>
+                </div>
+            </div>
+
+            <aside class="properties-panel">
+                <h3>プロパティ</h3>
+                <div id="propertiesContent">
+                    <p class="empty-message">アイテムを選択してください</p>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <script>
+        // グローバル状態
+        const state = {
+            mediaItems: [],
+            textFrames: [],
+            audioTracks: [],
+            currentTime: 0,
+            duration: 30,
+            isPlaying: false,
+            selectedItem: null,
+            language: 'ja',
+            razorMode: false,
+            isDraggingPlayhead: false,
+            draggingClip: null,
+            draggingTextFrame: null,
+            resizingTextFrame: null,
+            resizingClip: null,
+            frameRate: 30,
+            snapThreshold: 5
+        };
+
+        // 初期化
+        document.addEventListener('DOMContentLoaded', () => {
+            initEventListeners();
+            renderTimeline();
+            renderCanvas();
+            renderTextFrames();
+            startPlayLoop();
+        });
+
+        function initEventListeners() {
+            document.getElementById('addMediaBtn').onclick = () => document.getElementById('mediaInput').click();
+            document.getElementById('addTextBtn').onclick = addTextFrame;
+            document.getElementById('addAudioBtn').onclick = () => document.getElementById('audioInput').click();
+            document.getElementById('playBtn').onclick = togglePlay;
+            document.getElementById('razorBtn').onclick = toggleRazor;
+
+            document.getElementById('mediaInput').onchange = handleMediaUpload;
+            document.getElementById('audioInput').onchange = handleAudioUpload;
+
+            document.querySelectorAll('.btn-lang').forEach(btn => {
+                btn.onclick = () => {
+                    document.querySelectorAll('.btn-lang').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    state.language = btn.dataset.lang;
+                    renderTimeline();
+                    renderTextFrames();
+                }
+            });
+
+            document.querySelectorAll('.track-toggle').forEach(btn => {
+                btn.onclick = function() {
+                    const items = this.parentElement.querySelector('.track-items');
+                    const chevron = this.querySelector('.chevron');
+                    items.classList.toggle('expanded');
+                    chevron.textContent = items.classList.contains('expanded') ? '▲' : '▼';
+                };
+            });
+
+            document.getElementById('timelineContent').addEventListener('click', (e) => {
+                if (state.isDraggingPlayhead || e.target.closest('.timeline-clip')) return;
+                const rect = e.currentTarget.getBoundingClientRect();
+                const clickX = e.clientX - rect.left;
+                state.currentTime = Math.max(0, Math.min(clickX / 80, state.duration));
+                updatePlayhead();
+                renderCanvas();
+                renderTextFrames();
+            });
+
+            const playhead = document.getElementById('playhead');
+            playhead.addEventListener('mousedown', (e) => {
+                e.stopPropagation();
+                state.isDraggingPlayhead = true;
+                state.isPlaying = false;
+                document.getElementById('playBtn').textContent = '▶️';
+            });
+
+            document.addEventListener('mousemove', handleMouseMove);
+            document.addEventListener('mouseup', handleMouseUp);
+
+            document.addEventListener('keydown', (e) => {
+                if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+                
+                const frameTime = 1 / state.frameRate;
+                
+                if (e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    state.currentTime = Math.max(0, state.currentTime - frameTime);
+                    state.isPlaying = false;
+                    document.getElementById('playBtn').textContent = '▶️';
+                    updatePlayhead();
+                    renderCanvas();
+                    renderTextFrames();
+                } else if (e.key === 'ArrowRight') {
+                    e.preventDefault();
+                    state.currentTime = Math.min(state.duration, state.currentTime + frameTime);
+                    state.isPlaying = false;
+                    document.getElementById('playBtn').textContent = '▶️';
+                    updatePlayhead();
+                    renderCanvas();
+                    renderTextFrames();
+                } else if (e.key === ',') {
+                    e.preventDefault();
+                    state.currentTime = Math.max(0, state.currentTime - frameTime);
+                    state.isPlaying = false;
+                    document.getElementById('playBtn').textContent = '▶️';
+                    updatePlayhead();
+                    renderCanvas();
+                    renderTextFrames();
+                } else if (e.key === '.') {
+                    e.preventDefault();
+                    state.currentTime = Math.min(state.duration, state.currentTime + frameTime);
+                    state.isPlaying = false;
+                    document.getElementById('playBtn').textContent = '▶️';
+                    updatePlayhead();
+                    renderCanvas();
+                    renderTextFrames();
+                } else if (e.key === ' ' || e.code === 'Space') {
+                    e.preventDefault();
+                    togglePlay();
+                } else if (e.key === 'Delete' && state.selectedItem) {
+                    deleteItem(state.selectedItem.data.id, state.selectedItem.type);
+                }
+            });
+
+            document.getElementById('timeSlider').oninput = (e) => {
+                state.currentTime = parseFloat(e.target.value);
+                updatePlayhead();
+                renderCanvas();
+                renderTextFrames();
+            };
+
+            document.querySelectorAll('.track-row').forEach(row => {
+                row.addEventListener('dragover', (e) => e.preventDefault());
+                row.addEventListener('drop', handleTrackDrop);
+            });
+        }
+
+        function handleMediaUpload(e) {
+            Array.from(e.target.files).forEach(file => {
+                const url = URL.createObjectURL(file);
+                const type = file.type.startsWith('image/') ? 'image' : 'video';
+                
+                if (type === 'image') {
+                    const img = new Image();
+                    img.onload = () => {
+                        state.mediaItems.push({
+                            id: Date.now() + Math.random(),
+                            type, name: file.name, url, image: img,
+                            startTime: state.currentTime, endTime: state.currentTime + 3
+                        });
+                        renderTimeline();
+                        renderCanvas();
+                    };
+                    img.src = url;
+                } else {
+                    const vid = document.createElement('video');
+                    vid.onloadedmetadata = () => {
+                        state.mediaItems.push({
+                            id: Date.now() + Math.random(),
+                            type, name: file.name, url, video: vid,
+                            startTime: state.currentTime, endTime: state.currentTime + Math.min(vid.duration, 5)
+                        });
+                        renderTimeline();
+                        renderCanvas();
+                    };
+                    vid.src = url;
+                    vid.load();
+                }
+            });
+        }
+
+        function handleAudioUpload(e) {
+            Array.from(e.target.files).forEach(file => {
+                const url = URL.createObjectURL(file);
+                const audio = new Audio(url);
+                audio.onloadedmetadata = () => {
+                    state.audioTracks.push({
+                        id: Date.now() + Math.random(),
+                        name: file.name, url, audio,
+                        startTime: state.currentTime,
+                        endTime: state.currentTime + audio.duration,
+                        volume: 1, muted: false
+                    });
+                    renderTimeline();
+                };
+                audio.load();
+            });
+        }
+
+        async function addTextFrame() {
+            const newFrame = {
+                id: Date.now(),
+                text: 'テキスト',
+                translations: {
+                    ja: 'テキスト',
+                    en: 'Text',
+                    zh: '文本',
+                    ko: '텍스트'
+                },
+                sourceLang: 'ja',
+                x: 220,
+                y: 150,
+                width: 200,
+                height: 60,
+                startTime: state.currentTime,
+                endTime: state.currentTime + 3,
+                color: '#ffffff',
+                bgColor: 'rgba(0, 0, 0, 0.7)',
+                fontSize: 24
+            };
+            state.textFrames.push(newFrame);
+            state.selectedItem = {type: 'text', data: newFrame};
+            renderTimeline();
+            renderTextFrames();
+            updateProperties();
+        }
+
+        async function translateText(text, sourceLang) {
+            try {
+                console.log('🔄 サーバーで翻訳開始:', text, '言語:', sourceLang);
+
+                const response = await fetch('/translate', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        text: text,
+                        sourceLang: sourceLang
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`サーバーエラー: ${response.status}`);
+                }
+
+                const translations = await response.json();
+                console.log('✅ 翻訳成功:', translations);
+                
+                return translations;
+
+            } catch (error) {
+                console.error('❌ 翻訳エラー:', error);
+                alert(`翻訳エラー: ${error.message}\n\nサーバーへの接続に失敗しました。`);
+
+                // フォールバック
+                const fallback = {
+                    ja: text,
+                    en: text,
+                    zh: text,
+                    ko: text
+                };
+                if (sourceLang !== 'ja') fallback.ja += ' (翻訳失敗)';
+                if (sourceLang !== 'en') fallback.en += ' (translation failed)';
+                if (sourceLang !== 'zh') fallback.zh += ' (翻译失败)';
+                if (sourceLang !== 'ko') fallback.ko += ' (번역 실패)';
+                
+                return fallback;
+            }
+        }
+
+        async function updateTextWithTranslation(id, value) {
+            const frame = state.textFrames.find(f => f.id == id);
+            if (!frame) return;
+            
+            frame.text = value;
+            
+            const input = document.getElementById(`textInput_${id}`);
+            const indicator = document.getElementById(`translating_${id}`);
+            
+            if (input) {
+                input.disabled = true;
+                input.style.opacity = '0.5';
+            }
+            if (indicator) {
+                indicator.style.display = 'inline-block';
+            }
+            
+            const translations = await translateText(value, frame.sourceLang);
+            frame.translations = translations;
+            
+            if (input) {
+                input.disabled = false;
+                input.style.opacity = '1';
+            }
+            if (indicator) {
+                indicator.style.display = 'none';
+            }
+            
+            renderTimeline();
+            renderTextFrames();
+            updateProperties();
+        }
+
+        async function changeSourceLang(id, newLang) {
+            const frame = state.textFrames.find(f => f.id == id);
+            if (!frame) return;
+            
+            frame.sourceLang = newLang;
+            
+            const translations = await translateText(frame.text, newLang);
+            frame.translations = translations;
+            
+            renderTimeline();
+            renderTextFrames();
+            updateProperties();
+        }
+
+        function renderTimeline() {
+            const scale = document.getElementById('timelineScale');
+            scale.innerHTML = '';
+            for (let i = 0; i <= state.duration; i++) {
+                scale.innerHTML += `<div class="time-marker">${i}s</div>`;
+            }
+
+            renderTrackItems('video', state.mediaItems, document.getElementById('videoTrackRow'));
+            renderTrackItems('text', state.textFrames, document.getElementById('textTrackRow'));
+            renderTrackItems('audio', state.audioTracks, document.getElementById('audioTrackRow'));
+            
+            updateTrackLabels();
+        }
+
+        function renderTrackItems(type, items, container) {
+            container.innerHTML = '';
+            
+            items.forEach(item => {
+                const clip = document.createElement('div');
+                clip.className = `timeline-clip ${type}`;
+                if (state.razorMode) {
+                    clip.classList.add('razor-mode');
+                }
+                clip.style.left = `${item.startTime * 80}px`;
+                clip.style.width = `${(item.endTime - item.startTime) * 80}px`;
+                clip.draggable = !state.razorMode;
+                
+                const icon = type === 'video' ? '🎬' : type === 'text' ? '📝' : '🎵';
+                const name = type === 'text' ? item.translations[state.language] : item.name;
+                clip.innerHTML = `<span>${icon}</span><span>${name}</span>`;
+                
+                if (!state.razorMode) {
+                    const leftHandle = document.createElement('div');
+                    leftHandle.className = 'clip-resize-handle left';
+                    leftHandle.addEventListener('mousedown', (e) => {
+                        e.stopPropagation();
+                        state.resizingClip = { item, type, edge: 'left' };
+                    });
+                    clip.appendChild(leftHandle);
+                    
+                    const rightHandle = document.createElement('div');
+                    rightHandle.className = 'clip-resize-handle right';
+                    rightHandle.addEventListener('mousedown', (e) => {
+                        e.stopPropagation();
+                        state.resizingClip = { item, type, edge: 'right' };
+                    });
+                    clip.appendChild(rightHandle);
+                }
+                
+                clip.onclick = (e) => {
+                    e.stopPropagation();
+                    if (state.razorMode) {
+                        razorCut(item, type, e);
+                    } else {
+                        state.selectedItem = {type, data: item};
+                        renderTimeline();
+                        renderTextFrames();
+                        updateProperties();
+                    }
+                };
+                
+                if (state.selectedItem?.data?.id === item.id) {
+                    clip.classList.add('selected');
+                }
+                
+                clip.addEventListener('dragstart', (e) => {
+                    if (state.razorMode) {
+                        e.preventDefault();
+                        return;
+                    }
+                    state.draggingClip = {item, type, offsetX: e.offsetX};
+                });
+                
+                container.appendChild(clip);
+            });
+        }
+
+        function razorCut(item, type, e) {
+            const rect = e.target.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const clipWidth = rect.width;
+            const clickTime = item.startTime + (clickX / clipWidth) * (item.endTime - item.startTime);
+            
+            if (clickTime <= item.startTime || clickTime >= item.endTime) return;
+            
+            const part1 = { ...item, endTime: clickTime };
+            const part2 = { ...item, id: Date.now() + Math.random(), startTime: clickTime };
+            
+            if (type === 'video') {
+                const idx = state.mediaItems.findIndex(m => m.id === item.id);
+                state.mediaItems.splice(idx, 1, part1, part2);
+            } else if (type === 'text') {
+                const idx = state.textFrames.findIndex(t => t.id === item.id);
+                state.textFrames.splice(idx, 1, part1, part2);
+            } else if (type === 'audio') {
+                const idx = state.audioTracks.findIndex(a => a.id === item.id);
+                state.audioTracks.splice(idx, 1, part1, part2);
+            }
+            
+            renderTimeline();
+        }
+
+        function updateTrackLabels() {
+            const videoTracks = document.getElementById('videoTracks');
+            videoTracks.innerHTML = '';
+            state.mediaItems.forEach((item, idx) => {
+                const div = document.createElement('div');
+                div.className = 'track-item';
+                div.textContent = item.name || `${item.type}_${idx + 1}`;
+                videoTracks.appendChild(div);
+            });
+            
+            const textTracks = document.getElementById('textTracks');
+            textTracks.innerHTML = '';
+            state.textFrames.forEach((frame, idx) => {
+                const div = document.createElement('div');
+                div.className = 'track-item';
+                div.textContent = frame.translations[state.language] || `テキスト_${idx + 1}`;
+                textTracks.appendChild(div);
+            });
+            
+            const audioTracks = document.getElementById('audioTracks');
+            audioTracks.innerHTML = '';
+            state.audioTracks.forEach(track => {
+                const div = document.createElement('div');
+                div.className = 'track-item';
+                div.textContent = track.name;
+                audioTracks.appendChild(div);
+            });
+        }
+
+        function handleTrackDrop(e) {
+            e.preventDefault();
+            if (!state.draggingClip) return;
+            
+            const rect = e.currentTarget.getBoundingClientRect();
+            const dropX = e.clientX - rect.left - state.draggingClip.offsetX;
+            const newStartTime = Math.max(0, dropX / 80);
+            const duration = state.draggingClip.item.endTime - state.draggingClip.item.startTime;
+            
+            state.draggingClip.item.startTime = newStartTime;
+            state.draggingClip.item.endTime = newStartTime + duration;
+            
+            state.draggingClip = null;
+            renderTimeline();
+            renderCanvas();
+        }
+
+        function renderTextFrames() {
+            const container = document.getElementById('textFramesContainer');
+            container.innerHTML = '';
+            
+            state.textFrames.forEach(frame => {
+                if (state.currentTime >= frame.startTime && state.currentTime <= frame.endTime) {
+                    const div = document.createElement('div');
+                    div.className = 'text-frame-preview';
+                    div.style.left = `${frame.x}px`;
+                    div.style.top = `${frame.y}px`;
+                    div.style.width = `${frame.width}px`;
+                    div.style.height = `${frame.height}px`;
+                    div.style.fontSize = `${frame.fontSize}px`;
+                    div.style.color = frame.color;
+                    div.style.background = frame.bgColor;
+                    div.style.pointerEvents = 'auto';
+                    div.textContent = frame.translations[state.language];
+                    
+                    if (state.selectedItem?.data?.id === frame.id) {
+                        div.classList.add('selected');
+                        
+                        const handle = document.createElement('div');
+                        handle.className = 'resize-handle';
+                        div.appendChild(handle);
+                        
+                        handle.addEventListener('mousedown', (e) => {
+                            e.stopPropagation();
+                            state.resizingTextFrame = frame;
+                        });
+                    }
+                    
+                    div.addEventListener('mousedown', (e) => {
+                        if (e.target.className === 'resize-handle') return;
+                        e.stopPropagation();
+                        state.selectedItem = {type: 'text', data: frame};
+                        state.draggingTextFrame = {
+                            frame,
+                            offsetX: e.offsetX,
+                            offsetY: e.offsetY
+                        };
+                        renderTextFrames();
+                        updateProperties();
+                    });
+                    
+                    container.appendChild(div);
+                }
+            });
+        }
+
+        function handleMouseMove(e) {
+            if (state.draggingTextFrame) {
+                const container = document.getElementById('textFramesContainer');
+                const rect = container.getBoundingClientRect();
+                const x = e.clientX - rect.left - state.draggingTextFrame.offsetX;
+                const y = e.clientY - rect.top - state.draggingTextFrame.offsetY;
+                
+                state.draggingTextFrame.frame.x = Math.max(0, Math.min(x, 640 - state.draggingTextFrame.frame.width));
+                state.draggingTextFrame.frame.y = Math.max(0, Math.min(y, 360 - state.draggingTextFrame.frame.height));
+                
+                renderTextFrames();
+                updateProperties();
+            }
+            
+            if (state.resizingTextFrame) {
+                const container = document.getElementById('textFramesContainer');
+                const rect = container.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                
+                state.resizingTextFrame.width = Math.max(50, x - state.resizingTextFrame.x);
+                state.resizingTextFrame.height = Math.max(30, y - state.resizingTextFrame.y);
+                
+                renderTextFrames();
+                updateProperties();
+            }
+            
+            if (state.resizingClip) {
+                const timeline = document.getElementById('timelineContent');
+                const rect = timeline.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const newTime = Math.max(0, Math.min(x / 80, state.duration));
+                
+                const frameTime = 1 / state.frameRate;
+                const snappedTime = Math.round(newTime / frameTime) * frameTime;
+                
+                const item = state.resizingClip.item;
+                
+                if (state.resizingClip.edge === 'left') {
+                    const maxStart = item.endTime - 0.1;
+                    item.startTime = Math.min(snappedTime, maxStart);
+                } else {
+                    const minEnd = item.startTime + 0.1;
+                    item.endTime = Math.max(snappedTime, minEnd);
+                }
+                
+                renderTimeline();
+                updateProperties();
+                return;
+            }
+            
+            if (state.isDraggingPlayhead) {
+                const timeline = document.getElementById('timelineContent');
+                const rect = timeline.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                let newTime = Math.max(0, Math.min(x / 80, state.duration));
+                
+                const frameTime = 1 / state.frameRate;
+                const nearestFrame = Math.round(newTime / frameTime) * frameTime;
+                const pixelDiff = Math.abs(x - nearestFrame * 80);
+                
+                const snapIndicator = document.getElementById('frameSnapIndicator');
+                const playhead = document.getElementById('playhead');
+                
+                if (pixelDiff < state.snapThreshold) {
+                    newTime = nearestFrame;
+                    playhead.classList.add('snapping');
+                    if (snapIndicator) {
+                        snapIndicator.style.left = `${nearestFrame * 80}px`;
+                        snapIndicator.classList.add('visible');
+                    }
+                } else {
+                    playhead.classList.remove('snapping');
+                    if (snapIndicator) {
+                        snapIndicator.classList.remove('visible');
+                    }
+                }
+                
+                state.currentTime = newTime;
+                updatePlayhead();
+                renderCanvas();
+                renderTextFrames();
+            }
+        }
+
+        function handleMouseUp() {
+            state.draggingTextFrame = null;
+            state.resizingTextFrame = null;
+            state.isDraggingPlayhead = false;
+            state.resizingClip = null;
+            
+            const playhead = document.getElementById('playhead');
+            const snapIndicator = document.getElementById('frameSnapIndicator');
+            if (playhead) playhead.classList.remove('snapping');
+            if (snapIndicator) snapIndicator.classList.remove('visible');
+        }
+
+        function updateProperties() {
+            const content = document.getElementById('propertiesContent');
+            if (!state.selectedItem || state.razorMode) {
+                content.innerHTML = '<p class="empty-message">アイテムを選択してください</p>';
+                return;
+            }
+            
+            const item = state.selectedItem.data;
+            if (state.selectedItem.type === 'text') {
+                const langNames = {ja: '日本語', en: 'English', zh: '中文', ko: '한국어'};
+                const langOptions = Object.keys(langNames).map(lang => 
+                    `<option value="${lang}" ${item.sourceLang === lang ? 'selected' : ''}>${langNames[lang]}</option>`
+                ).join('');
+                
+                content.innerHTML = `
+                    <div class="property-group">
+                        <label>テキスト <span id="translating_${item.id}" class="translating-indicator" style="display:none">🔄 翻訳中...</span></label>
+                        <input type="text" id="textInput_${item.id}" value="${item.text}" onchange="updateTextWithTranslation(${item.id}, this.value)">
+                    </div>
+                    <div class="property-group">
+                        <label>入力言語</label>
+                        <select id="sourceLang_${item.id}" onchange="changeSourceLang(${item.id}, this.value)">
+                            ${langOptions}
+                        </select>
+                    </div>
+                    <div class="property-group" style="margin-top: 16px;">
+                        <label style="color: #888;">✨ 自動翻訳プレビュー</label>
+                        <div class="translation-preview">
+                            <div><strong>🇯🇵 日本語:</strong> ${item.translations.ja}</div>
+                            <div><strong>🇺🇸 English:</strong> ${item.translations.en}</div>
+                            <div><strong>🇨🇳 中文:</strong> ${item.translations.zh}</div>
+                            <div><strong>🇰🇷 한국어:</strong> ${item.translations.ko}</div>
+                        </div>
+                    </div>
+                    <div class="property-group">
+                        <label>フォントサイズ</label>
+                        <input type="number" value="${item.fontSize}" onchange="updateTextSize(${item.id}, this.value)">
+                    </div>
+                    <div class="property-group">
+                        <label>テキスト色</label>
+                        <div class="color-picker-group">
+                            <input type="color" value="${item.color}" onchange="updateTextColor(${item.id}, this.value)">
+                            <span>${item.color}</span>
+                        </div>
+                    </div>
+                    <div class="property-group">
+                        <label>開始時間 (秒)</label>
+                        <input type="number" step="0.033" value="${item.startTime.toFixed(3)}" 
+                            onchange="updateClipTime(${item.id}, 'text', 'start', this.value)">
+                    </div>
+                    <div class="property-group">
+                        <label>終了時間 (秒)</label>
+                        <input type="number" step="0.033" value="${item.endTime.toFixed(3)}" 
+                            onchange="updateClipTime(${item.id}, 'text', 'end', this.value)">
+                    </div>
+                    <div class="property-info">
+                        位置: X=${item.x.toFixed(0)}, Y=${item.y.toFixed(0)}<br>
+                        サイズ: ${item.width.toFixed(0)} × ${item.height.toFixed(0)}<br>
+                        長さ: ${(item.endTime - item.startTime).toFixed(3)}秒
+                    </div>
+                    <button class="btn-delete" onclick="deleteItem(${item.id}, 'text')">🗑️ 削除</button>
+                `;
+            } else {
+                content.innerHTML = `
+                    <div class="property-group">
+                        <label>開始時間 (秒)</label>
+                        <input type="number" step="0.033" value="${item.startTime.toFixed(3)}" 
+                            onchange="updateClipTime(${item.id}, '${state.selectedItem.type}', 'start', this.value)">
+                    </div>
+                    <div class="property-group">
+                        <label>終了時間 (秒)</label>
+                        <input type="number" step="0.033" value="${item.endTime.toFixed(3)}" 
+                            onchange="updateClipTime(${item.id}, '${state.selectedItem.type}', 'end', this.value)">
+                    </div>
+                    <div class="property-info">
+                        名前: ${item.name}<br>
+                        長さ: ${(item.endTime - item.startTime).toFixed(3)}秒
+                    </div>
+                    <button class="btn-delete" onclick="deleteItem(${item.id}, '${state.selectedItem.type}')">🗑️ 削除</button>
+                `;
+            }
+        }
+
+        function updateClipTime(id, type, edge, value) {
+            let item;
+            if (type === 'text') {
+                item = state.textFrames.find(f => f.id == id);
+            } else if (type === 'audio') {
+                item = state.audioTracks.find(a => a.id == id);
+            } else {
+                item = state.mediaItems.find(m => m.id == id);
+            }
+            
+            if (!item) return;
+            
+            const newTime = parseFloat(value);
+            if (isNaN(newTime)) return;
+            
+            if (edge === 'start') {
+                item.startTime = Math.max(0, Math.min(newTime, item.endTime - 0.1));
+            } else {
+                item.endTime = Math.max(item.startTime + 0.1, Math.min(newTime, state.duration));
+            }
+            
+            renderTimeline();
+            updateProperties();
+            renderCanvas();
+            renderTextFrames();
+        }
+
+        function updateTextSize(id, value) {
+            const frame = state.textFrames.find(f => f.id == id);
+            if (frame) {
+                frame.fontSize = parseInt(value);
+                renderTextFrames();
+            }
+        }
+
+        function updateTextColor(id, value) {
+            const frame = state.textFrames.find(f => f.id == id);
+            if (frame) {
+                frame.color = value;
+                renderTextFrames();
+                updateProperties();
+            }
+        }
+
+        function deleteItem(id, type) {
+            if (type === 'text') state.textFrames = state.textFrames.filter(f => f.id != id);
+            else if (type === 'audio') state.audioTracks = state.audioTracks.filter(a => a.id != id);
+            else state.mediaItems = state.mediaItems.filter(m => m.id != id);
+            state.selectedItem = null;
+            renderTimeline();
+            renderTextFrames();
+            updateProperties();
+            renderCanvas();
+        }
+
+        function togglePlay() {
+            state.isPlaying = !state.isPlaying;
+            document.getElementById('playBtn').textContent = state.isPlaying ? '⏸️' : '▶️';
+        }
+
+        function toggleRazor() {
+            state.razorMode = !state.razorMode;
+            document.getElementById('razorBtn').classList.toggle('active');
+            document.getElementById('razorStatus').style.display = state.razorMode ? 'block' : 'none';
+            if (state.razorMode) {
+                state.selectedItem = null;
+                updateProperties();
+            }
+            renderTimeline();
+        }
+
+        function updatePlayhead() {
+            document.getElementById('timeSlider').value = state.currentTime;
+            document.getElementById('playhead').style.left = `${state.currentTime * 80}px`;
+            document.getElementById('timeDisplay').textContent = `${state.currentTime.toFixed(1)}s / ${state.duration}s`;
+        }
+
+        function renderCanvas() {
+            const canvas = document.getElementById('previewCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            ctx.fillStyle = '#1a1a1a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            state.mediaItems.forEach(item => {
+                if (state.currentTime >= item.startTime && state.currentTime <= item.endTime) {
+                    if (item.type === 'image' && item.image) {
+                        ctx.drawImage(item.image, 0, 0, canvas.width, canvas.height);
+                    } else if (item.type === 'video' && item.video) {
+                        const videoTime = state.currentTime - item.startTime;
+                        if (Math.abs(item.video.currentTime - videoTime) > 0.5) {
+                            item.video.currentTime = videoTime;
+                        }
+                        ctx.drawImage(item.video, 0, 0, canvas.width, canvas.height);
+                    }
+                }
+            });
+            
+            state.textFrames.forEach(frame => {
+                if (state.currentTime >= frame.startTime && state.currentTime <= frame.endTime) {
+                    ctx.fillStyle = frame.bgColor;
+                    ctx.fillRect(frame.x, frame.y, frame.width, frame.height);
+                    
+                    ctx.fillStyle = frame.color;
+                    ctx.font = `${frame.fontSize}px Arial`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(
+                        frame.translations[state.language], 
+                        frame.x + frame.width / 2, 
+                        frame.y + frame.height / 2
+                    );
+                }
+            });
+        }
+
+        function startPlayLoop() {
+            setInterval(() => {
+                if (state.isPlaying) {
+                    state.currentTime += 0.1;
+                    if (state.currentTime >= state.duration) {
+                        state.currentTime = 0;
+                        state.isPlaying = false;
+                        document.getElementById('playBtn').textContent = '▶️';
+                    }
+                    updatePlayhead();
+                    renderCanvas();
+                    renderTextFrames();
+                }
+            }, 100);
+        }
+
+        window.updateTextWithTranslation = updateTextWithTranslation;
+        window.changeSourceLang = changeSourceLang;
+        window.updateTextSize = updateTextSize;
+        window.updateTextColor = updateTextColor;
+        window.updateClipTime = updateClipTime;
+        window.deleteItem = deleteItem;
+    </script>
+</body>
+</html>
